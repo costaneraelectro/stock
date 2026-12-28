@@ -1,5 +1,5 @@
 /* Service worker: cachea el "app shell" para uso offline en la bodega. */
-var CACHE='stock-costanera-v2';
+var CACHE='stock-costanera-v3';
 var SHELL=[
   './',
   './index.html',
@@ -24,16 +24,27 @@ self.addEventListener('fetch', function(e){
   var url=new URL(req.url);
   // Imágenes de Falabella: red primero, sin cachear (cambian según stock/catálogo)
   if(url.hostname.indexOf('falabella.com')>=0) return;
-  // App shell (mismo origen): cache-first con actualización en segundo plano
   if(url.origin===self.location.origin){
-    e.respondWith(
-      caches.match(req).then(function(hit){
-        var net=fetch(req).then(function(res){
+    var isHTML = req.mode==='navigate' || url.pathname==='/' || /\.html$/.test(url.pathname) || (req.headers.get('accept')||'').indexOf('text/html')>=0;
+    if(isHTML){
+      // HTML: RED primero (los cambios salen al instante); caché solo si no hay conexión
+      e.respondWith(
+        fetch(req).then(function(res){
           if(res && res.status===200){ var copy=res.clone(); caches.open(CACHE).then(function(c){ c.put(req,copy); }); }
           return res;
-        }).catch(function(){ return hit; });
-        return hit || net;
-      })
-    );
+        }).catch(function(){ return caches.match(req).then(function(h){ return h || caches.match('./index.html'); }); })
+      );
+    } else {
+      // Estáticos (vendor, íconos, imágenes de muebles): caché primero + actualización en segundo plano
+      e.respondWith(
+        caches.match(req).then(function(hit){
+          var net=fetch(req).then(function(res){
+            if(res && res.status===200){ var copy=res.clone(); caches.open(CACHE).then(function(c){ c.put(req,copy); }); }
+            return res;
+          }).catch(function(){ return hit; });
+          return hit || net;
+        })
+      );
+    }
   }
 });
