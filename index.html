@@ -398,6 +398,17 @@ body.xmas header::after{content:""; position:absolute; left:0; right:0; bottom:0
 body.xmas #btnTree{animation:treeSwing 2.4s ease-in-out infinite}
 @keyframes treeSwing{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(7deg)}}
 @media (prefers-reduced-motion: reduce){ .snow{display:none !important} body.xmas #btnTree{animation:none} }
+/* ===== Año Nuevo ===== */
+.fx{position:fixed; inset:0; pointer-events:none; z-index:200; display:none}
+body.newyear .fx{display:block}
+.nybadge{position:fixed; top:calc(env(safe-area-inset-top) + 64px); left:50%; transform:translateX(-50%); z-index:201; display:none; pointer-events:none;
+  background:linear-gradient(135deg,#d4af37,#f6e27a,#b8860b); color:#3a2c00; font-weight:900; font-size:13px; padding:5px 14px; border-radius:999px; box-shadow:0 4px 14px rgba(0,0,0,.25); animation:nyPulse 2s ease-in-out infinite}
+body.newyear .nybadge{display:block}
+@keyframes nyPulse{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.08)}}
+body.newyear header{background:linear-gradient(135deg,#1a1442,#3a2c6e,#b8860b)}
+body.newyear header .htitle, body.newyear header .iconbtn{color:#fff}
+body.newyear header::after{content:""; position:absolute; left:0; right:0; bottom:0; height:3px; background:linear-gradient(90deg,#d4af37,#f6e27a,#d4af37); opacity:.95}
+@media (prefers-reduced-motion: reduce){ .nybadge{animation:none} }
 .apuesta{font-size:9.5px;font-weight:900;color:#fff;background:#b4151c;padding:2px 7px;border-radius:999px;white-space:nowrap}
 .treecard .ph .apuesta{position:absolute;top:8px;right:8px}
 .treecard,.treeitem{cursor:pointer}
@@ -720,6 +731,8 @@ body.xmas #btnTree{animation:treeSwing 2.4s ease-in-out infinite}
 </div>
 
 <div class="snow" id="snow" aria-hidden="true"></div>
+<canvas class="fx" id="fx" aria-hidden="true"></canvas>
+<div class="nybadge" id="nyBadge" aria-hidden="true">✨ 2027</div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1087,10 +1100,12 @@ function resolveCombo(inpId){
   var inp=$(inpId); var v=(inp.value||'').trim(); var k=keyForCombo(inpId);
   FILT[k] = v ? (inp._map[up(v)]!=null ? inp._map[up(v)] : '') : '';
 }
+// Nombre con jerarquía/código entre paréntesis, ej "Computación (J1104)"
+function withCode(n,c){ n=(n||'').trim(); c=(c||'').trim(); return c?(n?n+' ('+c+')':c):(n||''); }
 function buildFilters(){
-  fillSelect($('fSub'),distinct(function(p){return p.sub;},function(p){return p.subN;},function(p){return passExcept(p,'sub');}),FILT.sub,'Todas las sublíneas');
-  fillSelect($('fClase'),distinct(function(p){return p.clase;},function(p){return p.claseN;},function(p){return passExcept(p,'clase');}),FILT.clase,'Todas las clases');
-  fillSelect($('fSubc'),distinct(function(p){return p.subc;},function(p){return p.subcN;},function(p){return passExcept(p,'subc');}),FILT.subc,'Todas las subclases');
+  fillSelect($('fSub'),distinct(function(p){return p.sub;},function(p){return withCode(p.subN,p.sub);},function(p){return passExcept(p,'sub');}),FILT.sub,'Todas las sublíneas');
+  fillSelect($('fClase'),distinct(function(p){return p.clase;},function(p){return withCode(p.claseN,p.clase);},function(p){return passExcept(p,'clase');}),FILT.clase,'Todas las clases');
+  fillSelect($('fSubc'),distinct(function(p){return p.subc;},function(p){return withCode(p.subcN,p.subc);},function(p){return passExcept(p,'subc');}),FILT.subc,'Todas las subclases');
   fillSelect($('fMarca'),distinct(function(p){return normBrand(p.marca);},function(p){return brandDisplay(p.marca);},function(p){return passExcept(p,'marca');}),FILT.marca,'Todas las marcas');
   // sincroniza FILT con lo seleccionado (si algo dejó de ser válido, se limpia)
   FILT.sub=$('fSub').value; FILT.clase=$('fClase').value; FILT.subc=$('fSubc').value; FILT.marca=$('fMarca').value;
@@ -1500,9 +1515,36 @@ function buildSnow(){ var s=$('snow'); if(!s)return; var flakes=['❄','❅','�
   for(var i=0;i<16;i++){ var left=Math.round(Math.random()*100); var size=(Math.random()*12+8).toFixed(0); var dur=(Math.random()*8+7).toFixed(1); var del=(Math.random()*-12).toFixed(1); var drift=(Math.random()*60-30).toFixed(0);
     h+='<span class="flake" style="left:'+left+'%;font-size:'+size+'px;animation-duration:'+dur+'s;animation-delay:'+del+'s;--drift:'+drift+'px">'+flakes[i%flakes.length]+'</span>'; }
   s.innerHTML=h; }
-function applyXmas(){ var on=isXmas(); document.body.classList.toggle('xmas',on);
-  var bt=$('btnTree'); if(bt) bt.classList.toggle('hide',!on);
-  if(on){ if(!$('snow').childNodes.length) buildSnow(); } else { $('snow').innerHTML=''; } }
+/* Año Nuevo: del 26 dic al 1 ene (interactivo: toca la pantalla = fuegos) */
+function isNewYear(){ var n=new Date(), m=n.getMonth(), d=n.getDate(); return (m===11 && d>=26) || (m===0 && d===1); }
+function newYearNum(){ var n=new Date(); return n.getMonth()===11 ? n.getFullYear()+1 : n.getFullYear(); }
+function applyXmas(){ applySeason(); }
+function applySeason(){
+  var x=isXmas(), ny=isNewYear();
+  document.body.classList.toggle('xmas',x);
+  document.body.classList.toggle('newyear',ny);
+  var bt=$('btnTree'); if(bt) bt.classList.toggle('hide',!x);   // regalables solo en Navidad
+  if(x){ if(!$('snow').childNodes.length) buildSnow(); } else { $('snow').innerHTML=''; }
+  if(ny){ var badge=$('nyBadge'); if(badge) badge.textContent='✨ '+newYearNum(); fxStart(); } else { fxStop(); }
+}
+/* ===== Fuegos artificiales (Año Nuevo) ===== */
+var FX={cv:null,ctx:null,parts:[],raf:0,auto:0,running:false};
+function fxReduced(){ try{ return window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
+function fxResize(){ if(!FX.cv)return; FX.cv.width=innerWidth; FX.cv.height=innerHeight; }
+function fxBurst(x,y){ var n=34, hue=Math.floor(Math.random()*360);
+  for(var i=0;i<n;i++){ var a=(Math.PI*2*i)/n, sp=Math.random()*3+1.5;
+    FX.parts.push({x:x,y:y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:1,hue:(hue+Math.random()*40)|0}); } }
+function fxTick(){ if(!FX.running)return; var c=FX.ctx,w=FX.cv.width,h=FX.cv.height; c.clearRect(0,0,w,h);
+  for(var i=FX.parts.length-1;i>=0;i--){ var p=FX.parts[i]; p.vy+=0.04; p.x+=p.vx; p.y+=p.vy; p.life-=0.016;
+    if(p.life<=0){ FX.parts.splice(i,1); continue; }
+    c.globalAlpha=Math.max(0,p.life); c.fillStyle='hsl('+p.hue+',90%,60%)'; c.beginPath(); c.arc(p.x,p.y,2.4,0,6.28); c.fill(); }
+  c.globalAlpha=1; FX.raf=requestAnimationFrame(fxTick); }
+function fxStart(){ if(FX.running)return; var cv=$('fx'); if(!cv)return; FX.cv=cv; FX.ctx=cv.getContext('2d'); fxResize();
+  if(!fxStart._bound){ fxStart._bound=1; addEventListener('resize',fxResize);
+    document.addEventListener('click',function(e){ if(document.body.classList.contains('newyear') && !fxReduced()) fxBurst(e.clientX, e.clientY); },true); }
+  FX.running=true; fxTick();
+  if(!fxReduced()){ FX.auto=setInterval(function(){ fxBurst(Math.random()*innerWidth, Math.random()*innerHeight*0.5+40); }, 2600); } }
+function fxStop(){ FX.running=false; cancelAnimationFrame(FX.raf); clearInterval(FX.auto); FX.parts=[]; if(FX.ctx&&FX.cv) FX.ctx.clearRect(0,0,FX.cv.width,FX.cv.height); }
 
 /* ===== Configuración (protegida con clave) ===== */
 function openConfig(){ renderConfig(); openSheet('setSheet'); }
@@ -1779,10 +1821,10 @@ function invPass(p,ex){
 function invDistinct(getCode,getName,ex){ var seen={},out=[]; for(var i=0;i<PRODUCTS.length;i++){ var p=PRODUCTS[i]; if(!invPass(p,ex))continue; var c=getCode(p); if(!c)continue; if(!seen[c]){seen[c]=1;out.push({code:c,name:getName(p)});} } out.sort(function(a,b){return (a.name||'').localeCompare(b.name||'','es');}); return out; }
 function invKey(id){ return {iSub:'sub',iMarca:'marca',iClase:'clase',iSubc:'subc'}[id]; }
 function invBuildScope(){
-  fillSelect($('iSub'),invDistinct(function(p){return p.sub;},function(p){return p.subN;},'sub'),INV.scope.sub,'Todas las sublíneas');
+  fillSelect($('iSub'),invDistinct(function(p){return p.sub;},function(p){return withCode(p.subN,p.sub);},'sub'),INV.scope.sub,'Todas las sublíneas');
   fillSelect($('iMarca'),invDistinct(function(p){return normBrand(p.marca);},function(p){return brandDisplay(p.marca);},'marca'),INV.scope.marca,'Todas las marcas');
-  fillSelect($('iClase'),invDistinct(function(p){return p.clase;},function(p){return p.claseN;},'clase'),INV.scope.clase,'Todas las clases');
-  fillSelect($('iSubc'),invDistinct(function(p){return p.subc;},function(p){return p.subcN;},'subc'),INV.scope.subc,'Todas las subclases');
+  fillSelect($('iClase'),invDistinct(function(p){return p.clase;},function(p){return withCode(p.claseN,p.clase);},'clase'),INV.scope.clase,'Todas las clases');
+  fillSelect($('iSubc'),invDistinct(function(p){return p.subc;},function(p){return withCode(p.subcN,p.subc);},'subc'),INV.scope.subc,'Todas las subclases');
   INV.scope.sub=$('iSub').value; INV.scope.marca=$('iMarca').value; INV.scope.clase=$('iClase').value; INV.scope.subc=$('iSubc').value;
   var active=(INV.scope.sub?1:0)+(INV.scope.marca?1:0)+(INV.scope.clase?1:0)+(INV.scope.subc?1:0);
   var cb=$('iScopeClear'); if(cb) cb.classList.toggle('hide',active===0);
@@ -1946,10 +1988,10 @@ function renderInvDiff(){
   var ps=invDiffList();
   var chips=[['all','Todos'],['difs','Con diferencia'],['falta','Faltantes'],['exc','Excedentes'],['sin','Sin contar']];
   var lbl=function(id,name,list,cur,allTxt){ return '<div><label>'+name+'</label><select id="'+id+'"><option value="">'+allTxt+'</option>'+list.map(function(x){return '<option value="'+esc(x.k)+'"'+(x.k===cur?' selected':'')+'>'+esc(x.d)+'</option>';}).join('')+'</select></div>'; };
-  var subs =diffDistinct(function(p){return p.sub;},function(p){return p.subN||p.sub;},'sub');
+  var subs =diffDistinct(function(p){return p.sub;},function(p){return withCode(p.subN,p.sub);},'sub');
   var marcas=diffDistinct(function(p){return normBrand(p.marca);},function(p){return brandDisplay(p.marca);},'marca');
-  var clases=diffDistinct(function(p){return p.clase;},function(p){return p.claseN||p.clase;},'clase');
-  var subcs =diffDistinct(function(p){return p.subc;},function(p){return p.subcN||p.subc;},'subc');
+  var clases=diffDistinct(function(p){return p.clase;},function(p){return withCode(p.claseN,p.clase);},'clase');
+  var subcs =diffDistinct(function(p){return p.subc;},function(p){return withCode(p.subcN,p.subc);},'subc');
   var CAP=400, shown=ps.slice(0,CAP);
   var h='';
   h+='<div style="margin-bottom:8px"><input id="dSearch" placeholder="🔍 Buscar producto (descripción, SKU o EAN)" autocomplete="off" value="'+esc(invDiff.q)+'" style="width:100%;padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"></div>';
@@ -2037,8 +2079,9 @@ function invFinish(){
   INV.status='finalizado'; INV.started=false; invCamClose(); invSaveLocal();
   if(CLOUD&&Cloud.db){ var data={uid:invUid(),name:INV.name,scope:INV.scope,counts:INV.counts,summary:invSummary(),status:'finalizado',updatedMs:Date.now()}; Cloud.saveInv(INV.docId,data).then(function(){INV.pushErr=false;}).catch(function(e){ toast('⚠️ No se pudo guardar en la nube: '+((e&&e.code)||'error')); }); }
   toast('✓ Inventario finalizado');
-  invDownloadCSV(INV.counts, INV.name);
-  renderInv(); renderInvHist();
+  invDownloadCSV(INV.counts, INV.name, INV.scope);
+  // Arranca un inventario NUEVO en blanco: vuelve a aparecer "¿qué vas a tomar?"
+  invNew();
 }
 /* ---- CSV formato ORIGINAL (17 cols + STOCK FISICO), 1 fila por UPC, latin1, CRLF ---- */
 function cleanNum(v){ if(typeof v!=='number') v=parseNum(v); if(Number.isInteger(v)) return String(v); return String(Math.round(v*100)/100).replace('.',','); }
@@ -2049,7 +2092,20 @@ function downloadLatin1(name,text){
   var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
 }
 // Reconstruye el CSV desde el texto CRUDO del archivo + conteos (físico por SKU en la fila del UPC con stock)
-function buildFullCSV(counts){
+function scopeActive(scope){ return !!(scope && (scope.sub||scope.marca||scope.clase||scope.subc)); }
+function scopeSkuSet(scope){
+  var set={}; if(!scopeActive(scope)) return null;
+  PRODUCTS.forEach(function(p){
+    if(scope.sub && p.sub!==scope.sub) return;
+    if(scope.marca && normBrand(p.marca)!==scope.marca) return;
+    if(scope.clase && p.clase!==scope.clase) return;
+    if(scope.subc && p.subc!==scope.subc) return;
+    set[p.sku]=1;
+  });
+  return set;
+}
+function buildFullCSV(counts, scope){
+  var allow=scopeSkuSet(scope);   // null = sin alcance (todo); si hay alcance, solo esos SKU
   var text=RAWTEXT||''; if(!text) return null;
   var lines=text.split(/\r?\n/);
   var hi=0; while(hi<lines.length && !lines[hi].trim()) hi++;
@@ -2066,7 +2122,9 @@ function buildFullCSV(counts){
   if(iNum<0||iUpc<0||iStk<0) return null;
   var rows=[], best={};
   for(var i=hi+1;i<lines.length;i++){ var ln=lines[i]; if(!ln.trim()) continue; var c=ln.split(';'); if(c.length<rawHeader.length-1) continue;
-    var num=(c[iNum]||'').trim(); if(!num) continue; var upc=(c[iUpc]||'').trim(); var disp=parseNum(c[iStk]);
+    var num=(c[iNum]||'').trim(); if(!num) continue;
+    if(allow && !allow[num]) continue;   // fuera del alcance elegido: no se exporta
+    var upc=(c[iUpc]||'').trim(); var disp=parseNum(c[iStk]);
     rows.push({c:c,num:num,upc:upc}); if(!best[num]||disp>best[num].disp) best[num]={upc:upc,disp:disp}; }
   var head=trimTrailingEmpty(rawHeader); var hasFis=iFis>=0 && iFis<head.length;
   if(!hasFis) head=head.concat('STOCK FISICO');
@@ -2082,14 +2140,15 @@ function buildFullCSV(counts){
   });
   return out.join('\r\n')+'\r\n';
 }
-function invDownloadCSV(counts, name){
+function invDownloadCSV(counts, name, scope){
   counts=counts||{};
-  var full=buildFullCSV(counts);
+  var full=buildFullCSV(counts, scope);
   if(full){ downloadLatin1('inv_'+(name||'toma').replace(/[^\w\-]+/g,'_')+'.csv', full); return; }
   // Respaldo (sin archivo crudo): formato simple. Pide re-subir para el formato original.
   toast('Sin archivo original en memoria: CSV simple. Pide al admin re-subir el archivo para el formato del sistema.');
   var rows=[['SUBLINEA','CLASE','SUBCLASE','MARCA','SKU','EAN','DESCRIPCION','DISPONIBLE','FISICO','DIFERENCIA']];
-  var ps=PRODUCTS.filter(function(p){ return (p.sku in counts) || invPass(p,''); });
+  var allow=scopeSkuSet(scope);
+  var ps=PRODUCTS.filter(function(p){ return (p.sku in counts) || !allow || allow[p.sku]; });
   ps.forEach(function(p){ var fis=counts[p.sku]||0; var pe=primaryEan(p);
     rows.push([p.subN||p.sub,p.claseN||p.clase,p.subcN||p.subc,brandDisplay(p.marca),p.sku,(pe?pe.code:''),p.desc,p.stock,fis,(fis-p.stock)]); });
   var csv=rows.map(function(r){return r.map(function(c){ c=String(c==null?'':c); return /[;"\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c; }).join(';');}).join('\r\n');
@@ -2120,7 +2179,7 @@ function renderSuper(rows){
       (fin?'<button class="minibtn" data-react="'+idx+'">↺ Reabrir</button>':'<button class="minibtn" data-fin="'+idx+'">🏁 Finalizar</button>')+
       '<button class="minibtn" data-del="'+idx+'">🗑 Eliminar</button></div></div>';
   }).join('');
-  Array.prototype.forEach.call(el.querySelectorAll('[data-dl]'),function(b){ b.onclick=function(){ var r=SUPERROWS[+b.getAttribute('data-dl')]; invDownloadCSV(r.counts||{}, r.name); }; });
+  Array.prototype.forEach.call(el.querySelectorAll('[data-dl]'),function(b){ b.onclick=function(){ var r=SUPERROWS[+b.getAttribute('data-dl')]; invDownloadCSV(r.counts||{}, r.name, r.scope); }; });
   Array.prototype.forEach.call(el.querySelectorAll('[data-ren]'),function(b){ b.onclick=async function(){ var r=SUPERROWS[+b.getAttribute('data-ren')]; var nn=prompt('Nuevo nombre:', r.name||''); if(nn==null)return; try{ await Cloud.updInv(r.id,{name:(nn.trim()||r.name),updatedMs:Date.now()}); toast('Renombrado'); }catch(e){ toast('No se pudo renombrar'); } }; });
   Array.prototype.forEach.call(el.querySelectorAll('[data-fin]'),function(b){ b.onclick=async function(){ var r=SUPERROWS[+b.getAttribute('data-fin')]; try{ await Cloud.updInv(r.id,{status:'finalizado',updatedMs:Date.now()}); toast('Finalizado'); }catch(e){ toast('No se pudo'); } }; });
   Array.prototype.forEach.call(el.querySelectorAll('[data-react]'),function(b){ b.onclick=async function(){ var r=SUPERROWS[+b.getAttribute('data-react')]; try{ await Cloud.updInv(r.id,{status:'activo',updatedMs:Date.now()}); toast('Reabierto'); }catch(e){ toast('No se pudo'); } }; });
